@@ -5,6 +5,7 @@ import { createThirdwebClient } from "thirdweb";
 import { base } from "thirdweb/chains";
 import { ConnectButton, ThirdwebProvider, useActiveAccount } from "thirdweb/react";
 import { inAppWallet } from "thirdweb/wallets";
+import AdminBrands from "./AdminBrands";
 
 const client = createThirdwebClient({ clientId: "770a552ed494b40543a6696298d41606" });
 const supportedWallets = [inAppWallet({ auth: { options: ["google", "apple", "phone"] }, smartAccount: { chain: base, sponsorGas: true } })];
@@ -121,7 +122,7 @@ function AdminContent() {
   return (
     <main className="promo-page admin-page">
       <p className="promo-brand">The Diamond Collective</p>
-      <h1>Promo Permission</h1>
+      <h1>Admin</h1>
       <div className="admin-connect">
         <ConnectButton client={client} wallets={supportedWallets} accountAbstraction={{ chain: base, sponsorGas: true }} chain={base} theme="dark" connectButton={{ label: "Sign In" }} />
       </div>
@@ -163,8 +164,11 @@ function AdminContent() {
         </section>
       )}
 
+      {players && <AdminBrands secureCall={secureCall} />}
+
       {players && (
         <>
+          <h2 className="admin-section-title">Promo Permission</h2>
           <p className="promo-text">{approvedCount} of {players.length} players approved</p>
           <ul className="admin-list">
             {players.map((player) => (

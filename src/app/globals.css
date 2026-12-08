@@ -913,3 +913,275 @@
 .giveaway-feature + .home-hero {
   padding-top: 32px;
 }
+
+/* Brand partner application (/brands/apply) and brand review on /admin. Phone first. */
+.brand-apply form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand-fieldset {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #2e2e3a;
+  border-radius: 12px;
+  background-color: #0d0d12;
+}
+
+.brand-fieldset legend {
+  padding: 0 6px;
+  color: #a6ff00;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.brand-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 14px 0 6px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.brand-label:first-of-type {
+  margin-top: 4px;
+}
+
+.brand-optional,
+.brand-count {
+  color: #8b8b96;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.brand-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid #3a3a46;
+  border-radius: 10px;
+  background-color: #000000;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px; /* 16px stops iPhone from zooming in on focus */
+  line-height: 1.4;
+}
+
+textarea.brand-input {
+  resize: vertical;
+}
+
+select.brand-input {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #a1a1aa 50%), linear-gradient(135deg, #a1a1aa 50%, transparent 50%);
+  background-position: calc(100% - 20px) 21px, calc(100% - 15px) 21px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.brand-input:focus {
+  outline: 2px solid #a6ff00;
+  outline-offset: 1px;
+}
+
+.brand-input[aria-invalid="true"] {
+  border-color: #ff6b6b;
+}
+
+.brand-mono {
+  font-family: ui-monospace, Menlo, monospace;
+  text-transform: uppercase;
+}
+
+.brand-help {
+  margin: 0 0 6px;
+  color: #a1a1aa;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.brand-help a {
+  color: #ffffff;
+}
+
+.brand-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #2e2e3a;
+  border-radius: 10px;
+  color: #e4e4e7;
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.brand-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #a6ff00;
+}
+
+.brand-check strong {
+  display: block;
+  color: #ffffff;
+}
+
+.brand-check small {
+  display: block;
+  margin-top: 2px;
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.brand-sub {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid #a6ff00;
+}
+
+.brand-field-error,
+.brand-summary-error {
+  margin: 6px 0 0;
+  color: #ff8a8a;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.brand-summary-error {
+  margin: 0;
+  text-align: center;
+}
+
+.brand-after {
+  margin: 0;
+  text-align: center;
+}
+
+.brand-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.brand-cta {
+  margin: 28px 0 8px;
+  padding: 16px;
+  border: 1px dashed #3f3f4e;
+  border-radius: 12px;
+  text-align: center;
+  color: #a1a1aa;
+  font-size: 14px;
+}
+
+.brand-cta a {
+  color: #a6ff00;
+  font-weight: 800;
+}
+
+.admin-section {
+  margin: 0 0 28px;
+}
+
+.admin-section h2 {
+  margin: 0 0 12px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 26px;
+}
+
+.admin-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #2e2e3a;
+  border-radius: 12px;
+  background-color: #0d0d12;
+  font-size: 15px;
+  color: #d4d4d8;
+  overflow-wrap: anywhere;
+}
+
+.admin-brand strong {
+  color: #ffffff;
+  font-size: 17px;
+}
+
+.admin-brand dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.admin-brand dt {
+  color: #8b8b96;
+}
+
+.admin-brand dd {
+  margin: 0;
+  color: #e4e4e7;
+}
+
+.admin-brand a {
+  color: #ffffff;
+}
+
+.admin-brand-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.admin-brand-actions .promo-button {
+  min-height: 46px;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 14px;
+  overflow-x: auto;
+}
+
+.admin-tabs button {
+  flex: none;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #3a3a46;
+  border-radius: 999px;
+  background: transparent;
+  color: #d4d4d8;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-tabs button[aria-pressed="true"] {
+  border-color: #a6ff00;
+  background: #a6ff00;
+  color: #000000;
+}
+
+.admin-section-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 26px;
+}
