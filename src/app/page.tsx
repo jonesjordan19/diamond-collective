@@ -6,6 +6,7 @@ import { base } from "thirdweb/chains";
 import { ThirdwebProvider, ConnectButton, TransactionButton, useActiveAccount, useReadContract, useConnectModal } from "thirdweb/react";
 import { inAppWallet } from "thirdweb/wallets";
 import { getBalance, claimTo, totalSupply } from "thirdweb/extensions/erc20";
+import type { LiveBrand } from "../lib/brandPartners";
 import HomeHero from "../components/HomeHero";
 import GiveawayCard, { GIVEAWAY_CLOSES_AT, GIVEAWAY_HIDE_AT, type GiveawayState } from "../components/GiveawayCard";
 
@@ -23,6 +24,8 @@ const supportedWallets = [inAppWallet({ auth: { options: ["google", "apple", "ph
 interface BrandItem {
   name: string; tagline: string; description: string; buttonText: string; type: "email_intro" | "affiliate_link";
   link?: string; brandRepEmail?: string; brandRepName?: string; isPrimary?: boolean; couponCode?: string; couponLabel?: string; categoryTag?: string;
+  // Set for brands approved through /brands/apply. Their codes come from the script, members only.
+  liveId?: string; liveHasCode?: boolean;
 }
 
 interface MarketCategory { title: string; emoji: string; brands: BrandItem[]; }
@@ -31,7 +34,7 @@ const MARKET_SECTIONS: MarketCategory[] = [
   {
     title: "Technology", emoji: "📱",
     brands: [
-      { name: "TAG Sports", tagline: "Smart Sports Radar & AiCE Coaching", description: "Aerospace-precision velocity tracking with zero subscription fees.", buttonText: "Request Direct Intro ⚡", type: "email_intro", brandRepEmail: "clucas@tagsports.ai", brandRepName: "C. Lucas (TAG Sports)", link: "https://tagsports.ai", couponCode: "DIAMONDCOLLECTIVE", couponLabel: "20% Off Member Code", isPrimary: true },
+      { name: "TAG Sports", tagline: "Smart Sports Radar & AiCE Coaching", description: "Aerospace-precision velocity tracking with zero subscription fees.", buttonText: "Request Direct Intro ⚡", type: "email_intro", brandRepEmail: "clucas@tagsports.ai", brandRepName: "C. Lucas (TAG Sports)", link: "https://tagsports.ai", couponCode: "DIAMONDCOLLECTIVE", couponLabel: "20% Off", isPrimary: true },
       { name: "Pocket Radar", tagline: "Smart Coach Velocity & Data Tracking", description: "Quantify throw and exit velocity on every swing, pitch, and throw.", buttonText: "Register Ambassador Unit ↗", type: "affiliate_link", link: "https://af.uppromote.com/pocket-radar-inc/register" },
     ],
   },
@@ -88,10 +91,26 @@ const MARKET_SECTIONS: MarketCategory[] = [
   },
 ];
 
-const ALL_BRANDS = MARKET_SECTIONS.flatMap((section) => section.brands);
-const BRAND_COUNT = ALL_BRANDS.length;
-const DIRECT_INTRO_COUNT = ALL_BRANDS.filter((brand) => brand.type === "email_intro").length;
-const OPEN_PROGRAM_COUNT = BRAND_COUNT - DIRECT_INTRO_COUNT;
+// Adds brands approved on /admin to their categories. A live brand with the same name as a
+// built-in one is skipped, so the built-in card (and its fixed intro recipient) always wins.
+function withLiveBrands(sections: MarketCategory[], live: LiveBrand[]): MarketCategory[] {
+  const taken = new Set(sections.flatMap((section) => section.brands.map((brand) => brand.name.toLowerCase())));
+  return sections.map((section) => ({
+    ...section,
+    brands: [
+      ...section.brands,
+      ...live
+        .filter((brand) => brand.category === section.title && !taken.has(brand.name.toLowerCase()))
+        .map((brand): BrandItem => ({
+          name: brand.name, tagline: brand.tagline, description: brand.description, buttonText: "",
+          type: brand.directIntro ? "email_intro" : "affiliate_link",
+          link: brand.programLink || brand.website,
+          couponLabel: brand.hasCode ? brand.couponLabel : undefined,
+          liveId: brand.id, liveHasCode: brand.hasCode,
+        })),
+    ],
+  }));
+}
 
 // The homepage card is promotional, so it stays on the owner's own card.
 // Before changing this name, confirm that player's promoConsent is TRUE.
@@ -297,6 +316,20 @@ function AppContent() {
 
   const [activeMainTab, setActiveMainTab] = useState<"SCOREBOARD" | "EXCHANGE" | "LOCKER">("SCOREBOARD");
   const [brandCategory, setBrandCategory] = useState<string>("ALL");
+  const [liveBrands, setLiveBrands] = useState<LiveBrand[]>([]);
+  const [memberCodes, setMemberCodes] = useState<{ [brandName: string]: string }>({});
+  const [codeError, setCodeError] = useState<{ brand: string; text: string } | null>(null);
+  const marketSections = useMemo(() => withLiveBrands(MARKET_SECTIONS, liveBrands), [liveBrands]);
+  const allBrands = marketSections.flatMap((section) => section.brands);
+  const BRAND_COUNT = allBrands.length;
+  const DIRECT_INTRO_COUNT = allBrands.filter((brand) => brand.type === "email_intro").length;
+  const OPEN_PROGRAM_COUNT = BRAND_COUNT - DIRECT_INTRO_COUNT;
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/brands").then((res) => res.json()).then((data) => { if (active && Array.isArray(data?.brands)) setLiveBrands(data.brands); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [roleFilter, setRoleFilter] = useState<"ALL" | "HITTER" | "PITCHER" | "TWP">("ALL");
   const [positionFilter, setPositionFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -327,7 +360,7 @@ function AppContent() {
   
   const [introTimestamps, setIntroTimestamps] = useState<{ [brandName: string]: number }>({});
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [codeRevealed, setCodeRevealed] = useState(false);
   const [contactsByName, setContactsByName] = useState<Record<string, AthleteContact>>({});
   const [accountLoaded, setAccountLoaded] = useState(false);
@@ -410,7 +443,18 @@ function AppContent() {
   const isScoutOnboarded = scoutProfile.verificationStatus !== "UNREGISTERED";
   const isScoutApproved = scoutProfile.verificationStatus === "Approved";
 
-  const handleCopyCode = () => { navigator.clipboard.writeText("DIAMONDCOLLECTIVE"); setCopiedCode(true); setTimeout(() => setCopiedCode(false), 2500); };
+  const handleCopyCode = (code: string, brandName: string) => { navigator.clipboard.writeText(code); setCopiedCode(brandName); setTimeout(() => setCopiedCode(null), 2500); };
+  // Built-in codes are in the page. Codes for approved brands come from the script, for verified members only.
+  const handleRevealCode = async (brand: BrandItem) => {
+    setCodeError(null);
+    if (!brand.liveId) { setCodeRevealed(true); return; }
+    try {
+      const result = await secureCall("getBrandCode", { brandId: brand.liveId });
+      setMemberCodes((prev) => ({ ...prev, [brand.name]: String(result.code) }));
+    } catch (err) {
+      setCodeError({ brand: brand.name, text: err instanceof Error ? err.message : "That code didn't load. Try again." });
+    }
+  };
   const isIntroActive = (bName: string) => introTimestamps[bName] ? Date.now() - introTimestamps[bName] < SIXTY_DAYS_MS : false;
   const getDaysRemaining = (bName: string) => Math.max(1, Math.ceil((SIXTY_DAYS_MS - (Date.now() - (introTimestamps[bName] || 0))) / 86400000));
   const activeIntroList = useMemo(() => Object.keys(introTimestamps).filter(isIntroActive), [introTimestamps]);
@@ -630,9 +674,9 @@ function AppContent() {
   };
 
   const visibleBrandSections = useMemo(() => {
-    const sections = brandCategory === "ALL" ? MARKET_SECTIONS : MARKET_SECTIONS.filter((section) => section.title === brandCategory);
+    const sections = (brandCategory === "ALL" ? marketSections : marketSections.filter((section) => section.title === brandCategory)).filter((section) => section.brands.length > 0);
     return sections.map((section) => ({ ...section, brands: [...section.brands].sort((a, b) => Number(b.type === "email_intro") - Number(a.type === "email_intro")) }));
-  }, [brandCategory]);
+  }, [brandCategory, marketSections]);
 
   const filteredScoreboard = useMemo(() => {
     return leaderboardRows.filter((ath) => {
@@ -929,7 +973,7 @@ function AppContent() {
             </dl>
 
             <div className="brand-categories" role="group" aria-label="Filter brands by category">
-              {["ALL", ...MARKET_SECTIONS.map((section) => section.title)].map((category) => (
+              {["ALL", ...marketSections.filter((section) => section.brands.length > 0).map((section) => section.title)].map((category) => (
                 <button key={category} type="button" aria-pressed={brandCategory === category} onClick={() => setBrandCategory(category)}>{category === "ALL" ? "All Brands" : category}</button>
               ))}
             </div>
@@ -939,7 +983,7 @@ function AppContent() {
                 <h3>{section.title}</h3>
                 <div className="brand-grid">
                   {section.brands.map((brand) => {
-                    const isDirectIntro = brand.type === "email_intro"; const hasCoupon = Boolean(brand.couponCode); const activeIntro = isIntroActive(brand.name);
+                    const isDirectIntro = brand.type === "email_intro"; const hasCoupon = Boolean(brand.couponCode || brand.liveHasCode); const activeIntro = isIntroActive(brand.name);
                     return (
                       <article key={brand.name} className="brand-card">
                         <div className="brand-card-top">
@@ -948,19 +992,29 @@ function AppContent() {
                         </div>
                         <p>{brand.tagline}</p>
                         <div className="brand-card-actions">
-                          {hasCoupon && (
-                            <div>
-                              {!account ? <button onClick={() => handleOpenLogin("ATHLETE")} style={{ width: "100%", backgroundColor: "#16161f", color: NEON_GREEN, border: `1px dashed ${NEON_GREEN}`, fontWeight: "900", padding: "9px", borderRadius: "8px", fontSize: "13px", textTransform: "uppercase", cursor: "pointer" }}>Sign In for 20% Off Code</button> : !hasProfile ? <button onClick={() => setActiveMainTab("LOCKER")} style={{ width: "100%", backgroundColor: "#16161f", color: NEON_GREEN, border: `1px dashed ${NEON_GREEN}`, fontWeight: "900", padding: "9px", borderRadius: "8px", fontSize: "13px", textTransform: "uppercase", cursor: "pointer" }}>Finish Your Locker for 20% Off</button> : !isUnlocked ? <button onClick={() => setShowClaimPromptModal(true)} style={{ width: "100%", backgroundColor: "#16161f", color: NEON_GREEN, border: `1px dashed ${NEON_GREEN}`, fontWeight: "900", padding: "9px", borderRadius: "8px", fontSize: "13px", textTransform: "uppercase", cursor: "pointer" }}>Claim Your Key for 20% Off</button> : !codeRevealed ? <button onClick={() => setCodeRevealed(true)} style={{ width: "100%", backgroundColor: "rgba(166, 255, 0, 0.12)", color: NEON_GREEN, border: `1px dashed ${NEON_GREEN}`, fontWeight: "900", padding: "9px", borderRadius: "8px", fontSize: "13px", textTransform: "uppercase", cursor: "pointer" }}>Show My 20% Off Code</button> : (
-                                <div style={{ backgroundColor: "rgba(166, 255, 0, 0.1)", border: `1.5px dashed ${NEON_GREEN}`, borderRadius: "8px", padding: "8px 10px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                  <div>
-                                    <span style={{ display: "block", fontSize: "11px", color: NEON_GREEN, fontWeight: "800", textTransform: "uppercase" }}>{brand.couponLabel || "20% Off Code"} (<a href={brand.link} target="_blank" rel="noopener noreferrer" style={{ color: "#fff", textDecoration: "underline" }}>Shop ↗</a>)</span>
-                                    <span style={{ fontSize: "13px", fontWeight: "950", color: "#ffffff", fontFamily: "monospace" }}>{brand.couponCode}</span>
+                          {hasCoupon && (() => {
+                            const offer = brand.couponLabel || "20% Off";
+                            const code = brand.liveId ? memberCodes[brand.name] : codeRevealed ? brand.couponCode : undefined;
+                            const gateStyle = { width: "100%", minHeight: "44px", backgroundColor: "#16161f", color: NEON_GREEN, border: `1px dashed ${NEON_GREEN}`, fontWeight: 900, padding: "9px", borderRadius: "8px", fontSize: "13px", textTransform: "uppercase" as const, cursor: "pointer" };
+                            return (
+                              <div>
+                                {!account ? <button onClick={() => handleOpenLogin("ATHLETE")} style={gateStyle}>Sign In for {offer} Code</button>
+                                  : !hasProfile ? <button onClick={() => setActiveMainTab("LOCKER")} style={gateStyle}>Finish Your Locker for {offer}</button>
+                                  : !isUnlocked ? <button onClick={() => setShowClaimPromptModal(true)} style={gateStyle}>Claim Your Key for {offer}</button>
+                                  : !code ? <button onClick={() => handleRevealCode(brand)} style={{ ...gateStyle, backgroundColor: "rgba(166, 255, 0, 0.12)" }}>Show My {offer} Code</button>
+                                  : (
+                                  <div style={{ backgroundColor: "rgba(166, 255, 0, 0.1)", border: `1.5px dashed ${NEON_GREEN}`, borderRadius: "8px", padding: "8px 10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                                    <div style={{ minWidth: 0 }}>
+                                      <span style={{ display: "block", fontSize: "11px", color: NEON_GREEN, fontWeight: "800", textTransform: "uppercase" }}>{offer} Code (<a href={brand.link} target="_blank" rel="noopener noreferrer" style={{ color: "#fff", textDecoration: "underline" }}>Shop ↗</a>)</span>
+                                      <span style={{ fontSize: "13px", fontWeight: "950", color: "#ffffff", fontFamily: "monospace", overflowWrap: "anywhere" }}>{code}</span>
+                                    </div>
+                                    <button onClick={() => handleCopyCode(code, brand.name)} style={{ flex: "none", backgroundColor: copiedCode === brand.name ? NEON_GREEN : "#22222a", color: copiedCode === brand.name ? "#000000" : NEON_GREEN, border: `1px solid ${NEON_GREEN}`, padding: "5px 9px", borderRadius: "6px", fontSize: "12px", fontWeight: "900", cursor: "pointer", textTransform: "uppercase" }}>{copiedCode === brand.name ? "Copied!" : "Copy 📋"}</button>
                                   </div>
-                                  <button onClick={handleCopyCode} style={{ backgroundColor: copiedCode ? NEON_GREEN : "#22222a", color: copiedCode ? "#000000" : NEON_GREEN, border: `1px solid ${NEON_GREEN}`, padding: "5px 9px", borderRadius: "6px", fontSize: "12px", fontWeight: "900", cursor: "pointer", textTransform: "uppercase" }}>{copiedCode ? "Copied!" : "Copy 📋"}</button>
-                                </div>
-                              )}
-                            </div>
-                          )}
+                                )}
+                                {codeError?.brand === brand.name && <p role="alert" style={{ margin: "6px 0 0", color: "#ff8a8a", fontSize: "13px", fontWeight: 700 }}>{codeError.text}</p>}
+                              </div>
+                            );
+                          })()}
                           {isDirectIntro ? (
                             <button onClick={() => handleInitiateIntro(brand)} style={{ width: "100%", minHeight: "44px", backgroundColor: activeIntro ? "#18181b" : NEON_GREEN, color: activeIntro ? "#a1a1aa" : "#000000", border: activeIntro ? "1px solid #27272a" : "none", fontWeight: 800, padding: "11px", borderRadius: "8px", fontSize: "15px", cursor: "pointer" }}>{activeIntro ? `Intro sent (${getDaysRemaining(brand.name)} days left)` : "Request Intro"}</button>
                           ) : (
@@ -973,6 +1027,7 @@ function AppContent() {
                 </div>
               </div>
             ))}
+            <p className="brand-cta">Run a brand players should know about? <a href="/brands/apply">Apply to be a brand partner</a></p>
           </section>
         )}
 
